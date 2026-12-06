@@ -1,6 +1,8 @@
 import type { MonthRow, Zone } from './types.ts';
 
 export const VAT = 0.25;
+/** Max antal serier i diagrammet (visualiseringsregel). */
+export const MAX_SERIES = 8;
 
 export interface PriceOptions {
   vat: boolean;
@@ -8,11 +10,13 @@ export interface PriceOptions {
   markup: number;
 }
 
-export type Measure = 'arithmetic' | 'volumeWeighted';
-export const MEASURES: Array<{ id: Measure; label: string }> = [
-  { id: 'arithmetic', label: 'Aritmetiskt medel' },
-  { id: 'volumeWeighted', label: 'Volymvägt medel' },
+export type Measure = 'arithmetic' | 'volumeWeighted' | 'profileWeighted';
+export const MEASURES: Array<{ id: Measure; label: string; short: string; code: string; line: 'dashed' | 'solid' | 'dotted' }> = [
+  { id: 'arithmetic', label: 'Aritmetiskt medel', short: 'aritm.', code: 'a', line: 'dashed' },
+  { id: 'volumeWeighted', label: 'Lastvägt medel', short: 'lastv.', code: 'v', line: 'solid' },
+  { id: 'profileWeighted', label: 'Schablonprofilvägt medel', short: 'schablonv.', code: 's', line: 'dotted' },
 ];
+export const measureInfo = (m: Measure) => MEASURES.find((x) => x.id === m)!;
 
 /** Pris till konsument: (spotpris + påslag) × (1 + moms). Spotpriset i öre/kWh exkl. moms. */
 export function consumerPrice(spotOre: number | null, opts: PriceOptions): number | null {
@@ -21,7 +25,9 @@ export function consumerPrice(spotOre: number | null, opts: PriceOptions): numbe
 }
 
 export function spotOre(row: MonthRow, m: Measure): number | null {
-  return m === 'arithmetic' ? row.arithmeticOre : row.volumeWeightedOre;
+  if (m === 'arithmetic') return row.arithmeticOre;
+  if (m === 'volumeWeighted') return row.volumeWeightedOre;
+  return row.profileWeightedOre;
 }
 
 /** Index zone → month → row. */

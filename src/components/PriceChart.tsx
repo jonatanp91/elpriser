@@ -4,7 +4,7 @@ import { LineChart } from 'echarts/charts';
 import { DataZoomComponent, GridComponent, TooltipComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import type { MonthRow, Zone } from '../lib/types.ts';
-import { MEASURES, type Measure, type PriceOptions, consumerPrice, spotOre } from '../lib/prices.ts';
+import { type Measure, type PriceOptions, consumerPrice, measureInfo, spotOre } from '../lib/prices.ts';
 import { fmt1, monthLabel } from '../lib/format.ts';
 
 echarts.use([LineChart, GridComponent, TooltipComponent, DataZoomComponent, SVGRenderer]);
@@ -24,9 +24,11 @@ interface Props {
   measures: Measure[];
   opts: PriceOptions;
   theme: ChartTheme;
+  /** Användarens fakturapriser, redan omräknade till samma bas som linjerna (månad → öre/kWh). */
+  invoice?: { label: string; values: Map<string, number> } | null;
 }
 
-export default function PriceChart({ months, byZone, zones, measures, opts, theme }: Props) {
+export default function PriceChart({ months, byZone, zones, measures, opts, theme, invoice }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
 
@@ -53,12 +55,12 @@ export default function PriceChart({ months, byZone, zones, measures, opts, them
         const rows = byZone.get(zone);
         return {
           id: `${zone}-${m}`,
-          name: `${zone} ${MEASURES.find((x) => x.id === m)!.label.toLowerCase()}`,
+          name: `${zone} ${measureInfo(m).label.toLowerCase()}`,
           type: 'line' as const,
           showSymbol: false,
           symbolSize: 8,
           connectNulls: false,
-          lineStyle: { width: 2, type: m === 'arithmetic' ? ('dashed' as const) : ('solid' as const), color: theme.zone[zone] },
+          lineStyle: { width: m === 'profileWeighted' ? 2.5 : 2, type: measureInfo(m).line, color: theme.zone[zone] },
           itemStyle: { color: theme.zone[zone] },
           emphasis: { focus: 'series' as const },
           data: months.map((month) => {
@@ -69,6 +71,25 @@ export default function PriceChart({ months, byZone, zones, measures, opts, them
         };
       }),
     );
+    const allSeries: any[] = [...series];
+    if (invoice && invoice.values.size) {
+      allSeries.push({
+        id: 'invoice',
+        name: invoice.label,
+        type: 'line',
+        showSymbol: true,
+        symbol: 'circle',
+        symbolSize: 8,
+        connectNulls: false,
+        lineStyle: { width: 2, color: theme.text },
+        itemStyle: { color: theme.text, borderColor: theme.surface, borderWidth: 2 },
+        z: 5,
+        data: months.map((mo) => {
+          const v = invoice.values.get(mo);
+          return v == null ? null : Math.round(v * 100) / 100;
+        }),
+      });
+    }
     // Behåll användarens zoom när serierna ändras; första gången visas de senaste fem åren.
     const prevZoom = (c.getOption()?.dataZoom as Array<{ start?: number; end?: number }> | undefined)?.[0];
     const defaultStart = Math.max(0, 100 - (60 / Math.max(months.length, 1)) * 100);
@@ -92,9 +113,13 @@ export default function PriceChart({ months, byZone, zones, measures, opts, them
             const lines = list
               .filter((p) => p.value != null)
               .map((p) => {
-                const zone = p.seriesId.split('-')[0] as Zone;
-                const dashed = p.seriesId.endsWith('arithmetic');
-                const swatch = `<span style="display:inline-block;width:14px;height:0;border-top:2px ${dashed ? 'dashed' : 'solid'} ${theme.zone[zone]};vertical-align:middle;margin-right:6px"></span>`;
+                let swatch: string;
+                if (p.seriesId === 'invoice') {
+                  swatch = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${theme.text};vertical-align:middle;margin:0 9px 0 3px"></span>`;
+                } else {
+                  const [zone, m] = p.seriesId.split('-') as [Zone, Measure];
+                  swatch = `<span style="display:inline-block;width:14px;height:0;border-top:2px ${measureInfo(m).line} ${theme.zone[zone]};vertical-align:middle;margin-right:6px"></span>`;
+                }
                 return `<div style="display:flex;justify-content:space-between;gap:16px"><span>${swatch}${p.seriesName}</span><b>${fmt1(p.value)}</b></div>`;
               })
               .join('');
@@ -128,11 +153,11 @@ export default function PriceChart({ months, byZone, zones, measures, opts, them
           // På pekskärm skulle zoom/panorering i diagrammet fånga svepet, så där används bara reglaget.
           ...(coarse ? [] : [{ type: 'inside', start: prevZoom?.start ?? defaultStart, end: prevZoom?.end ?? 100, zoomOnMouseWheel: 'shift' }]),
         ],
-        series,
+        series: allSeries,
       },
       { replaceMerge: ['series'] },
     );
-  }, [months, byZone, zones, measures, opts, theme]);
+  }, [months, byZone, zones, measures, opts, theme, invoice]);
 
   return <div ref={el} className="chart" role="img" aria-label="Linjediagram över månadsmedelpriser per elområde. Samma värden finns i tabellen nedanför." />;
 }

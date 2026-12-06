@@ -3,8 +3,11 @@
 Utforska historiska elpriser (day-ahead/spot) i Sveriges elområden SE1–SE4 från januari 2015:
 
 - **Aritmetiskt månadsmedel** – medelvärdet av alla tim-/kvartspriser i månaden.
-- **Volymvägt månadsmedel** – Σ(pris × last) / Σ(last), vägt med elområdets faktiska totala last. Det är
-  det pris en genomsnittlig förbrukning i området faktiskt mötte.
+- **Lastvägt månadsmedel** – Σ(pris × last) / Σ(last), vägt med elområdets faktiska totala last.
+- **Schablonprofilvägt månadsmedel** – vägt med schablonavräkningens förbrukningsprofil (hushåll och små företag
+  utan timavräkning). Motsvarar Svenska kraftnäts/eSetts schablonavräkningspris och kontrolleras mot det.
+- **Jämför med din faktura** – mata in elhandlarens månadspriser; appen visar vad som tas ut utöver det
+  schablonprofilvägda spotpriset. Sparas bara i webbläsaren.
 - **Moms (25 %)** och **elhandlarens påslag** (öre/kWh exkl. moms) kan läggas på: `(spot + påslag) × 1,25`.
 
 Priser i öre/kWh, omräknade från EUR/MWh med Riksbankens dagliga EUR/SEK-kurs. Diagram med periodreglage,
@@ -16,6 +19,8 @@ tabell och CSV-nedladdning. Urvalet sparas i URL:en (`?omr=SE3,SE4&matt=a,v&moms
 |---|---|---|
 | Day-ahead-priser (12.1.D) | ENTSO-E Transparency Platform | `documentType=A44` |
 | Faktisk total last (6.1.A) | ENTSO-E Transparency Platform | `documentType=A65&processType=A16` |
+| Schablonprofil, schablonavräkningspris t.o.m. okt 2023 | Svenska kraftnät, Mimer | `ConsumptionProfile`, `ProfileSettlementPrice` |
+| Schablonprofil, schablonavräkningspris fr.o.m. nov 2023 | eSett Open Data | `EXP18/LoadProfile`, `EXP17/ReconciliationPrices` |
 | EUR/SEK | Sveriges riksbank (SWEA) | `SEKEURPMI` |
 
 ## Kom igång

@@ -5,6 +5,8 @@
  *   det exakt samma sak som medelvärdet av timpriserna, eftersom varje timme ger fyra lika kvartar.
  * - Volymvägt medel: Σ(pris × energi) / Σ(energi), där energi = last (MW) × 0,25 h för varje kvart som
  *   har både pris och last. Kvartar som saknar last räknas inte; andelen redovisas som `loadCoverage`.
+ * - Schablonprofilvägt medel: som volymvägt, men vägt med schablonavräkningens förbrukningsprofil för elområdet
+ *   (Mimer/eSett, se profiles.ts). Det är det pris som schablonavräknade kunders förbrukning mötte.
  * - Öre/kWh: pris (EUR/MWh) × dagens EUR/SEK-kurs / 10, räknat kvart för kvart med kursen för
  *   leveransdygnet (svensk tid) innan medelvärdesbildningen.
  */
@@ -23,6 +25,12 @@ export interface MonthAggregate {
   loadCoverage: number;
   /** Total last under kvartarna med pris och last, GWh. */
   loadGWh: number;
+  profileWeightedEur: number | null;
+  profileWeightedOre: number | null;
+  /** Andel av kvartarna med pris som också har schablonprofil. */
+  profileCoverage: number;
+  /** Schablonförbrukning under kvartarna med pris och profil, GWh. */
+  profileGWh: number;
   /** Lägsta och högsta kvarts-/timpris, EUR/MWh. */
   minEur: number | null;
   maxEur: number | null;
@@ -38,8 +46,9 @@ export function aggregateMonth(
   prices: Float64Array,
   load: Float64Array,
   fxForDate: (date: string) => number,
+  profile: Float64Array = new Float64Array(prices.length).fill(NaN),
 ): MonthAggregate {
-  if (prices.length !== load.length) throw new Error('Pris- och lastrutnät har olika längd');
+  if (prices.length !== load.length || prices.length !== profile.length) throw new Error('Rutnäten har olika längd');
   let n = 0;
   let sumEur = 0;
   let sumOre = 0;
@@ -47,6 +56,10 @@ export function aggregateMonth(
   let energy = 0;
   let wEur = 0;
   let wOre = 0;
+  let withProfile = 0;
+  let pEnergy = 0;
+  let pEur = 0;
+  let pOre = 0;
   let min = Infinity;
   let max = -Infinity;
   let day = '';
@@ -74,6 +87,13 @@ export function aggregateMonth(
       wEur += p * e;
       wOre += ore * e;
     }
+    const pe = profile[i]!;
+    if (!Number.isNaN(pe) && pe > 0) {
+      withProfile++;
+      pEnergy += pe;
+      pEur += p * pe;
+      pOre += ore * pe;
+    }
   }
   return {
     arithmeticEur: n ? round(sumEur / n, 3) : null,
@@ -84,6 +104,10 @@ export function aggregateMonth(
     priceSlots: n,
     loadCoverage: n ? round(withLoad / n, 4) : 0,
     loadGWh: round(energy / 1000, 1),
+    profileWeightedEur: pEnergy ? round(pEur / pEnergy, 3) : null,
+    profileWeightedOre: pEnergy ? round(pOre / pEnergy, 3) : null,
+    profileCoverage: n ? round(withProfile / n, 4) : 0,
+    profileGWh: round(pEnergy / 1000, 1),
     minEur: n ? min : null,
     maxEur: n ? max : null,
   };

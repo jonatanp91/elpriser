@@ -1,0 +1,66 @@
+[
+ {
+  "timestamp": "2023-11-01T00:00:00",
+  "timestampUTC": "2023-10-31T23:00:00Z",
+  "mgaCode": null,
+  "mgaName": null,
+  "mba": "SE3",
+  "quantity": -645.769639
+ },
+ {
+  "timestamp": "2023-11-01T00:15:00",
+  "timestampUTC": "2023-10-31T23:15:00Z",
+  "mgaCode": null,
+  "mgaName": null,
+  "mba": "SE3",
+  "quantity": -643.533125
+ },
+ {
+  "timestamp": "2023-11-01T00:30:00",
+  "timestampUTC": "2023-10-31T23:30:00Z",
+  "mgaCode": null,
+  "mgaName": null,
+  "mba": "SE3",
+  "quantity": -636.519439
+ },
+ {
+  "timestamp": "2023-11-01T00:45:00",
+  "timestampUTC": "2023-10-31T23:45:00Z",
+  "mgaCode": null,
+  "mgaName": null,
+  "mba": "SE3",
+  "quantity": -638.689009
+ },
+ {
+  "timestamp": "2023-11-01T01:00:00",
+  "timestampUTC": "2023-11-01T00:00:00Z",
+  "mgaCode": null,
+  "mgaName": null,
+  "mba": "SE3",
+  "quantity": -621.679911
+ },
+ {
+  "timestamp": "2023-11-01T01:15:00",
+  "timestampUTC": "2023-11-01T00:15:00Z",
+  "mgaCode": null,
+  "mgaName": null,
+  "mba": "SE3",
+  "quantity": -621.056089
+ },
+ {
+  "timestamp": "2023-11-01T01:30:00",
+  "timestampUTC": "2023-11-01T00:30:00Z",
+  "mgaCode": null,
+  "mgaName": null,
+  "mba": "SE3",
+  "quantity": -622.114695
+ },
+ {
+  "timestamp": "2023-11-01T01:45:00",
+  "timestampUTC": "2023-11-01T00:45:00Z",
+  "mgaCode": null,
+  "mgaName": null,
+  "mba": "SE3",
+  "quantity": -625.576439
+ }
+]

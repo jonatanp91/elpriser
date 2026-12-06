@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import data from './data/monthly.json';
 import type { PriceData, Zone } from './lib/types.ts';
 import { ZONE_LIST } from './lib/types.ts';
-import { MEASURES, type Measure, consumerPrice, indexRows, spotOre } from './lib/prices.ts';
+import { MAX_SERIES, MEASURES, type Measure, VAT, consumerPrice, indexRows, measureInfo, spotOre } from './lib/prices.ts';
+import { type InvoiceState, invoiceExVat, loadInvoice, saveInvoice } from './lib/invoice.ts';
+import InvoiceComparison from './components/InvoiceComparison.tsx';
 import { fmt1, fmtPct, monthLabel } from './lib/format.ts';
 import PriceChart, { type ChartTheme } from './components/PriceChart.tsx';
 
@@ -26,16 +28,19 @@ function useDarkMode() {
   return dark;
 }
 
-/** Läser urvalet från URL:en så att en vy kan delas: ?omr=SE3,SE4&matt=a,v&moms=1&paslag=5 */
+/** Läser urvalet från URL:en så att en vy kan delas: ?omr=SE3,SE4&matt=a,v,s&moms=1&paslag=5 */
 function initialState() {
   const p = new URLSearchParams(window.location.search);
   const zones = (p.get('omr')?.split(',').filter((z): z is Zone => ZONE_LIST.includes(z as Zone)) ?? []) as Zone[];
-  const mm = p.get('matt')?.split(',') ?? ['a', 'v'];
-  const measures = MEASURES.map((m) => m.id).filter((id) => mm.includes(id === 'arithmetic' ? 'a' : 'v'));
+  const mm = p.get('matt')?.split(',') ?? ['a', 'v', 's'];
+  let measures = MEASURES.filter((m) => mm.includes(m.code)).map((m) => m.id);
+  if (!measures.length) measures = MEASURES.map((m) => m.id);
+  let zs = zones.length ? zones : (['SE3'] as Zone[]);
+  while (zs.length * measures.length > MAX_SERIES) zs = zs.slice(0, -1);
   const markup = Number((p.get('paslag') ?? '0').replace(',', '.'));
   return {
-    zones: zones.length ? zones : (['SE3'] as Zone[]),
-    measures: measures.length ? measures : (['arithmetic', 'volumeWeighted'] as Measure[]),
+    zones: zs,
+    measures,
     vat: p.get('moms') === '1',
     markupText: Number.isFinite(markup) && markup !== 0 ? String(markup).replace('.', ',') : '0',
   };
@@ -63,6 +68,8 @@ export default function App() {
   const [vat, setVat] = useState(init.vat);
   const [markupText, setMarkupText] = useState(init.markupText);
   const [showTable, setShowTable] = useState(false);
+  const [invoice, setInvoice] = useState<InvoiceState>(loadInvoice);
+  useEffect(() => saveInvoice(invoice), [invoice]);
   const dark = useDarkMode();
 
   const parsedMarkup = Number(markupText.replace(',', '.').trim() || '0');
@@ -75,7 +82,7 @@ export default function App() {
   useEffect(() => {
     const p = new URLSearchParams();
     p.set('omr', zones.join(','));
-    p.set('matt', measures.map((m) => (m === 'arithmetic' ? 'a' : 'v')).join(','));
+    p.set('matt', measures.map((m) => measureInfo(m).code).join(','));
     if (vat) p.set('moms', '1');
     if (markup) p.set('paslag', String(markup));
     window.history.replaceState(null, '', `${window.location.pathname}?${p}`);
@@ -92,34 +99,40 @@ export default function App() {
   const unit = `öre/kWh${vat ? ' inkl. moms' : ' exkl. moms'}${markup ? `, inkl. påslag ${fmt1(markup)} öre` : ''}`;
   const latestComplete = (z: Zone) => [...(byZone.get(z)?.values() ?? [])].filter((r) => r.complete).at(-1);
 
+  // Fakturan ritas på samma bas som linjerna: exkl. moms inkl. påslag, × 1,25 om moms är vald.
+  const invoiceSeries = useMemo(() => {
+    if (!invoice.entries.length) return null;
+    const values = new Map(invoice.entries.map((e) => [e.month, invoiceExVat(e.price, invoice, markup) * (vat ? 1 + VAT : 1)]));
+    return { label: `Din faktura (${invoice.zone})`, values };
+  }, [invoice, markup, vat]);
+  const seriesBudget = MAX_SERIES - (invoiceSeries ? 1 : 0);
+  const canAddZone = (zones.length + 1) * measures.length <= seriesBudget;
+  const canAddMeasure = zones.length * (measures.length + 1) <= seriesBudget;
+
   const tableMonths = [...months].reverse();
-  const columns = zones.flatMap((z) => [
-    ...measures.map((m) => ({ zone: z, measure: m as Measure | 'diff', label: `${z} ${m === 'arithmetic' ? 'aritm.' : 'volymv.'}` })),
-    ...(measures.length === 2 ? [{ zone: z, measure: 'diff' as const, label: `${z} skillnad` }] : []),
+  type Col = { zone: Zone; measure: Measure | 'official'; label: string };
+  const columns: Col[] = zones.flatMap((z) => [
+    ...measures.map((m) => ({ zone: z, measure: m as Col['measure'], label: `${z} ${measureInfo(m).short}` })),
+    ...(measures.includes('profileWeighted') ? [{ zone: z, measure: 'official' as const, label: `${z} schablonavr.pris` }] : []),
   ]);
-  const cell = (z: Zone, month: string, m: Measure | 'diff') => {
+  const cell = (z: Zone, month: string, m: Col['measure']) => {
     const r = byZone.get(z)?.get(month);
     if (!r) return null;
-    if (m === 'diff') {
-      const a = consumerPrice(spotOre(r, 'arithmetic'), opts);
-      const v = consumerPrice(spotOre(r, 'volumeWeighted'), opts);
-      return a == null || v == null ? null : v - a;
-    }
-    return consumerPrice(spotOre(r, m), opts);
+    return consumerPrice(m === 'official' ? r.settlementPriceOre : spotOre(r, m), opts);
   };
 
   const csv = () =>
     downloadCsv('elpriser-manadsmedel.csv', [
-      ['Månad', ...columns.map((c) => `${c.label} (${unit})`), ...zones.map((z) => `${z} lasttäckning`)],
+      ['Månad', ...columns.map((c) => `${c.label} (${unit})`), ...zones.flatMap((z) => [`${z} lasttäckning`, `${z} profiltäckning`])],
       ...tableMonths.map((month) => [
         month,
         ...columns.map((c) => {
           const v = cell(c.zone, month, c.measure);
           return v == null ? '' : v.toFixed(2).replace('.', ',');
         }),
-        ...zones.map((z) => {
+        ...zones.flatMap((z) => {
           const r = byZone.get(z)?.get(month);
-          return r ? String(r.loadCoverage).replace('.', ',') : '';
+          return r ? [String(r.loadCoverage).replace('.', ','), String(r.profileCoverage).replace('.', ',')] : ['', ''];
         }),
       ]),
     ]);
@@ -135,7 +148,8 @@ export default function App() {
         <h1>Elpriser i Sverige</h1>
         <p className="lead">
           Historiska spotpriser (day-ahead) per elområde som månadsmedel, från {monthLabel(months[0]!)}. Jämför det aritmetiska medelpriset med
-          det volymvägda – det pris en genomsnittlig förbrukning faktiskt mötte.
+          volymvägda medel – vägda med elområdets totala last respektive med schablonavräkningens förbrukningsprofil (hushåll och
+          små företag utan timavräkning).
         </p>
       </header>
 
@@ -144,7 +158,15 @@ export default function App() {
           <legend>Elområde</legend>
           <div className="chips">
             {ZONE_LIST.map((z) => (
-              <button key={z} type="button" className="chip" aria-pressed={zones.includes(z)} onClick={() => setZones(toggle(zones, z, ZONE_LIST))}>
+              <button
+                key={z}
+                type="button"
+                className="chip"
+                aria-pressed={zones.includes(z)}
+                disabled={!zones.includes(z) && !canAddZone}
+                title={!zones.includes(z) && !canAddZone ? `Högst ${MAX_SERIES} linjer – välj bort ett mått eller område först` : undefined}
+                onClick={() => setZones(toggle(zones, z, ZONE_LIST))}
+              >
                 <span className="swatch" style={{ background: theme.zone[z] }} />
                 {z}
               </button>
@@ -155,12 +177,21 @@ export default function App() {
           <legend>Mått</legend>
           <div className="chips">
             {MEASURES.map((m) => (
-              <button key={m.id} type="button" className="chip" aria-pressed={measures.includes(m.id)} onClick={() => setMeasures(toggle(measures, m.id, MEASURES.map((x) => x.id)))}>
-                <span className={`linekey ${m.id === 'arithmetic' ? 'dashed' : ''}`} />
+              <button
+                key={m.id}
+                type="button"
+                className="chip"
+                aria-pressed={measures.includes(m.id)}
+                disabled={!measures.includes(m.id) && !canAddMeasure}
+                title={!measures.includes(m.id) && !canAddMeasure ? `Högst ${MAX_SERIES} linjer – välj bort ett område först` : undefined}
+                onClick={() => setMeasures(toggle(measures, m.id, MEASURES.map((x) => x.id)))}
+              >
+                <span className={`linekey ${m.line}`} />
                 {m.label}
               </button>
             ))}
           </div>
+          {(!canAddZone || !canAddMeasure) && <small className="help">Högst {MAX_SERIES} linjer i diagrammet.</small>}
         </fieldset>
         <fieldset>
           <legend>Konsumentpris</legend>
@@ -201,7 +232,7 @@ export default function App() {
                   {measures.map((m) => (
                     <div key={m}>
                       <span className="kf-num">{fmt1(consumerPrice(spotOre(r, m), opts))}</span>
-                      <span className="kf-unit">{m === 'arithmetic' ? 'aritm.' : 'volymv.'}</span>
+                      <span className="kf-unit">{measureInfo(m).short}</span>
                     </div>
                   ))}
                 </div>
@@ -219,9 +250,9 @@ export default function App() {
         {zones.length === 0 || measures.length === 0 ? (
           <p className="empty">Välj minst ett elområde och ett mått.</p>
         ) : (
-          <PriceChart months={months} byZone={byZone} zones={zones} measures={measures} opts={opts} theme={theme} />
+          <PriceChart months={months} byZone={byZone} zones={zones} measures={measures} opts={opts} theme={theme} invoice={invoiceSeries} />
         )}
-        <p className="hint">Dra i reglaget under diagrammet för att välja period. Streckad linje = aritmetiskt medel, heldragen = volymvägt.</p>
+        <p className="hint">Dra i reglaget under diagrammet för att välja period. Streckad linje = aritmetiskt medel, heldragen = lastvägt, prickad = schablonprofilvägt.{invoiceSeries ? ' Punkter = din faktura.' : ''}</p>
         <div className="actions">
           <button type="button" onClick={() => setShowTable(!showTable)} aria-expanded={showTable}>
             {showTable ? 'Dölj tabell' : 'Visa tabell'}
@@ -233,7 +264,9 @@ export default function App() {
         {showTable && columns.length > 0 && (
           <div className="table-wrap">
             <table>
-              <caption>Månadsmedel, {unit}. Skillnad = volymvägt − aritmetiskt.</caption>
+              <caption>
+                Månadsmedel, {unit}.{measures.includes('profileWeighted') ? ' Schablonavr.pris = officiellt pris från Mimer/eSett (Nord Pools/eSetts växelkurs).' : ''}
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Månad</th>
@@ -262,6 +295,8 @@ export default function App() {
           </div>
         )}
       </section>
+
+      <InvoiceComparison state={invoice} onChange={setInvoice} byZone={byZone} markup={markup} onDownload={(rows) => downloadCsv('elpriser-faktura-jamforelse.csv', rows)} />
 
       <section className="method">
         <h2>Så räknas det</h2>

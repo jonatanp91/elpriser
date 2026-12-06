@@ -1,0 +1,65 @@
+# Hämtar nya priser en gång per dygn (eller manuellt under Actions → "Uppdatera data" → Run workflow),
+# checkar in src/data/monthly.json på main och startar publiceringen.
+# Kräver hemligheten ENTSOE_TOKEN: Settings → Secrets and variables → Actions → New repository secret.
+name: Uppdatera data
+
+on:
+  schedule:
+    # 13:47 UTC – efter att morgondagens day-ahead-priser publicerats (runt 13 svensk tid).
+    # GitHub kan fördröja schemalagda körningar.
+    - cron: '47 13 * * *'
+  workflow_dispatch:
+    inputs:
+      all:
+        description: 'Hämta om all historik (--all)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: data-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Hämta data
+        env:
+          ENTSOE_TOKEN: ${{ secrets.ENTSOE_TOKEN }}
+        run: npm run fetch:data -- ${{ inputs.all && '--all' || '' }}
+      - name: Kontrollera (tester, typkontroll, bygge)
+        run: |
+          npm test
+          npm run build
+      - name: Checka in ändrad data
+        id: commit
+        run: |
+          git add src/data/monthly.json
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Data: automatisk uppdatering $(date -u +%Y-%m-%d)"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      # En push gjord med GITHUB_TOKEN startar inte andra arbetsflöden, men workflow_dispatch gör det.
+      - name: Starta publiceringen
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main

@@ -1,7 +1,7 @@
 {
  "meta": {
   "title": "Elpriser per elområde – månadsmedel",
-  "fetchedAt": "2027-01-01T21:01:44.949Z",
+  "fetchedAt": "2027-01-02T19:09:08.788Z",
   "sources": [
    {
     "name": "ENTSO-E Transparency Platform – Day-ahead Prices (12.1.D)",
@@ -2194,16 +2194,16 @@
   {
    "zone": "SE1",
    "month": "2027-01",
-   "arithmeticEur": 69.16,
-   "volumeWeightedEur": 57.334,
-   "arithmeticOre": 77.684,
-   "volumeWeightedOre": 64.401,
+   "arithmeticEur": 76.734,
+   "volumeWeightedEur": 67.956,
+   "arithmeticOre": 86.192,
+   "volumeWeightedOre": 76.332,
    "slots": 2976,
-   "priceSlots": 192,
-   "loadCoverage": 0.4531,
-   "loadGWh": 36.3,
+   "priceSlots": 288,
+   "loadCoverage": 0.6076,
+   "loadGWh": 69.6,
    "minEur": 42.2,
-   "maxEur": 99.54,
+   "maxEur": 102.55,
    "complete": false
   },
   {
@@ -4369,16 +4369,16 @@
   {
    "zone": "SE2",
    "month": "2027-01",
-   "arithmeticEur": 78.501,
-   "volumeWeightedEur": 65.125,
-   "arithmeticOre": 88.176,
-   "volumeWeightedOre": 73.151,
+   "arithmeticEur": 87.048,
+   "volumeWeightedEur": 77.44,
+   "arithmeticOre": 97.776,
+   "volumeWeightedOre": 86.984,
    "slots": 2976,
-   "priceSlots": 192,
-   "loadCoverage": 0.4531,
-   "loadGWh": 57,
+   "priceSlots": 288,
+   "loadCoverage": 0.6076,
+   "loadGWh": 107.5,
    "minEur": 45.96,
-   "maxEur": 115.09,
+   "maxEur": 117.45,
    "complete": false
   },
   {
@@ -6544,16 +6544,16 @@
   {
    "zone": "SE3",
    "month": "2027-01",
-   "arithmeticEur": 88.39,
-   "volumeWeightedEur": 69.334,
-   "arithmeticOre": 99.284,
-   "volumeWeightedOre": 77.879,
+   "arithmeticEur": 102.315,
+   "volumeWeightedEur": 86.575,
+   "arithmeticOre": 114.925,
+   "volumeWeightedOre": 97.246,
    "slots": 2976,
-   "priceSlots": 192,
-   "loadCoverage": 0.4531,
-   "loadGWh": 220.8,
+   "priceSlots": 288,
+   "loadCoverage": 0.6076,
+   "loadGWh": 451.5,
    "minEur": 42.31,
-   "maxEur": 137.74,
+   "maxEur": 149.59,
    "complete": false
   },
   {
@@ -8719,16 +8719,16 @@
   {
    "zone": "SE4",
    "month": "2027-01",
-   "arithmeticEur": 96.252,
-   "volumeWeightedEur": 73.766,
-   "arithmeticOre": 108.115,
-   "volumeWeightedOre": 82.858,
+   "arithmeticEur": 114.36,
+   "volumeWeightedEur": 93.327,
+   "arithmeticOre": 128.455,
+   "volumeWeightedOre": 104.829,
    "slots": 2976,
-   "priceSlots": 192,
-   "loadCoverage": 0.4531,
-   "loadGWh": 51.8,
+   "priceSlots": 288,
+   "loadCoverage": 0.6076,
+   "loadGWh": 106.7,
    "minEur": 41.14,
-   "maxEur": 166.43,
+   "maxEur": 185.14,
    "complete": false
   }
  ]
